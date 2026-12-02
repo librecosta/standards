@@ -1,48 +1,44 @@
 # Engineering Rules
 
-## 通用规范
+**English** · [简体中文](rules.zh-CN.md)
 
-1. 优先使用 Go。若 Go 不适合项目需求，优先考虑 TypeScript、Rust，尽量避免 Python 和 C++。
-2. 禁止使用 PHP、Java 及其衍生开发语言。
-3. 避免过度设计。非必要不引入用户价值低、实际收益有限、明显增加开发和运维成本的架构、安全机制及抽象。
-4. 开发和生产必须保持一致的业务能力与行为，不允许通过隐式环境判断、环境变量或环境开关禁用功能。允许通过显式配置区分部署地区、服务地址和资源。
+These rules complement the [Engineering Standards](README.md). Apply technology-specific rules only where relevant. A project may document a justified exception to these conventions.
 
-## Go 服务规范
+## General
 
-1. **Go 版本**：仅使用最近两个稳定版本的 Go 工具链，优先使用标准库已有能力，如 UUIDv7、`encoding/json/v2`，避免不必要的第三方依赖。
-2. **运行时**：合理配置 GC 和内存限制，通过 `runtime/debug` 提供的能力进行管理，并在 YAML 中开放相应参数。
-3. **配置**：优先使用显式 YAML 配置文件，非必要不使用环境变量，不允许隐式覆盖配置。
-4. **日志**：必须具备日志轮转与有界存储能力，优先复用部署环境已有机制，避免无限制占用磁盘。
-5. **HTTP 路由**：必须独立划分 Router 层，并通过 `url.go` 集中声明路由，保证人类可阅读、维护和审计。
-6. **数据演进**：项目首次正式上线前，允许直接进行破坏性代码及数据结构变更，不为尚未投入使用的历史设计保留无意义的兼容负担。
-7. **本地配置**：开发前优先检查并复用已有的本地配置文件，不得随意重新创建或覆盖配置及密钥。
-8. **运行一致性**：不通过 Development、Staging、Production 等环境标签改变业务逻辑、权限或功能。测试使用独立夹具与数据，不允许意外访问真实生产资源。
-9. **生命周期**：遵守所用框架的生命周期与钩子，正确处理优雅启动、停止及资源释放。优先采用框架官方维护的中间件、驱动和插件。
-10. **Docker**：日常开发应优先原生启动和调试服务。Docker 主要用于最终部署及必要的隔离集成测试，不应成为本地开发服务的强制运行方式。
-11. **任务管理**：优先使用 Task 而非 CMake。至少提供启动、停止、构建、测试及依赖升级任务。
+1. **Language selection.** Prefer Go where it fits the project; otherwise prefer TypeScript or Rust. Avoid Python and C++ unless the requirements justify their use.
+2. **Excluded languages.** Do not use PHP, Java, or their derivative languages.
+3. **Runtime consistency.** Development and production must preserve the same intended business behavior and capabilities. Do not use implicit environment detection, environment labels, variables, or hidden switches to change business logic, permissions, or feature availability. Explicit configuration may distinguish deployment regions, service endpoints, and resources. Explicit publication eligibility for drafts and previews is separate from the behavior of published features.
+4. **Early evolution.** Before a project's first production release, allow breaking changes to unreleased code and data structures without speculative compatibility layers. Preserve real consumers, compatibility commitments, and data that must be retained.
 
-## 生产构建与部署
+## Go Services
 
-1. **Go 原生编译**：Go 服务在生产宿主机使用已安装的 Go 工具链原生编译。Docker 只负责打包与运行正式产物，不使用容器内 Go Builder。
-2. **前端构建隔离**：生产宿主机不安装或运行 Node.js、npm、pnpm、Vite 等前端工具。前端依赖安装及构建统一在 Docker 构建环境完成。本地开发不受此约束。
-3. **最小运行镜像**：生产镜像只保留实际运行需要的二进制、运行时和必要资源。不引入无意义的构建阶段、额外服务和依赖。
-4. **前端内嵌**：不需要 SSR 的独立 Go Web 服务，原则上使用 `go:embed` 将前端静态资源内嵌为单二进制。需要 SSR 的服务保留必要的 Node Runtime，不强行内嵌。
-5. **配置持久化**：生产配置、密钥及持久化数据保存在容器外，通过明确的挂载方式提供。重新构建、更新或重启不得覆盖这些内容。
-6. **简化运维**：优先使用简洁、可重复执行的部署脚本完成构建、迁移和更新，并提供独立的重启、状态及日志操作。不为普通单机部署引入不必要的发布平台或编排系统。
+1. **Toolchain.** Use one of the latest two stable Go release series. Prefer standard-library capabilities available in the selected toolchain over unnecessary third-party dependencies.
+2. **Runtime.** Manage GC and memory limits through `runtime/debug` and expose the relevant settings in YAML.
+3. **Configuration.** Prefer explicit YAML configuration files over environment variables. Do not implicitly override configuration.
+4. **Logging.** Keep log storage bounded and support rotation, preferably through the existing deployment environment.
+5. **HTTP routing.** Use a dedicated Router layer and declare routes centrally in `url.go` so they remain easy to read, maintain, and audit.
+6. **Lifecycle.** Follow the framework's lifecycle and hooks; handle graceful startup, shutdown, and resource release. Prefer officially maintained middleware, drivers, and plugins when suitable.
+7. **Local development and tasks.** Prefer native execution and debugging. Use Docker for deployment and necessary isolated integration tests, not as a mandatory local runtime. Prefer Task over CMake and provide tasks for starting, stopping, building, testing, and updating dependencies.
 
-## 配置与命名规范
+## Production Builds and Deployment
 
-1. **业务语义**：配置字段、代码标识符及正式模块命名必须表达实际业务职责。禁止将 `D4`、`R2`、`A1` 等开发阶段编号或其他无业务意义的名称用于正式配置和生产代码。
-2. **测试隔离**：临时开发、测试及验收专属的配置、开关、夹具、账本和控制逻辑必须与正式 Runtime 隔离，不得混入生产配置 Schema 或正常业务流程。
-3. **职责分离**：Runtime、Migration、初始化及管理工具使用各自必要的配置和权限，不得让日常服务长期持有仅用于维护操作的凭据。
-4. **拒绝无效配置**：不保留已废弃、无实际用途或只为历史开发阶段服务的字段。未知配置字段应明确报错，不允许静默忽略。
-5. **避免配置膨胀**：仅开放确有实际需求的配置项。不为了假设中的未来扩展，将简单功能拆分为大量开关、参数和配置层级。
+1. **Go builds.** For self-managed production hosts, build Go services natively using the installed Go toolchain. Docker packages and runs the resulting artifacts rather than compiling them in a Go builder container.
+2. **Frontend builds.** On self-managed production hosts, install frontend dependencies and build frontend artifacts in Docker, not directly with host-installed Node.js, npm, pnpm, or Vite. Local development is unaffected. Managed build platforms use their own supported build environments.
+3. **Runtime artifacts.** Keep production images limited to necessary binaries, runtimes, and resources. For standalone Go web services that do not need SSR, prefer embedding frontend assets with `go:embed` into a single binary. Retain the required Node.js runtime for services that use SSR. Do not add unnecessary build stages or services.
+4. **Persistent configuration and data.** Keep production configuration, secrets, and persistent data outside containers and provide them through explicit mounts. Rebuilds, updates, and restarts must not overwrite them.
+5. **Operations.** Prefer simple, repeatable deployment scripts for building, migrating, and updating, with separate restart, status, and log operations. Avoid unnecessary release platforms or orchestration systems for ordinary single-host deployments.
 
-## 开发、测试与验收纪律
+## Configuration and Naming
 
-1. **按变更范围验证**：优先执行与实际修改直接相关的最小测试和构建。禁止每次小改动都无差别运行完整测试矩阵、全量集成测试或重复构建所有服务。
-2. **禁止过度验证**：不得为低风险修改设计大量测试夹具、专用验收系统、复杂隔离环境或重复证明流程。测试和验收的工程成本必须与实际风险、收益相称。
-3. **避免重复执行**：已经通过且未受后续变更影响的检查，不得无意义地反复运行。文档、文案及其他不影响程序行为的修改，不应触发无关构建。
-4. **保留必要验证**：涉及认证授权、密钥、数据迁移、并发一致性、核心业务正确性及其他高风险变更时，必须执行必要的定向验证。正式发布前按实际影响范围完成最终验收。
-5. **以结果为导向**：测试、构建和验收应服务于发现真实问题与交付可用功能，而不是追求测试数量、覆盖形式、报告体量或流程完整度。
-6. **控制交付成本**：不为测试和验收额外建设长期维护成本高、使用频率低的工具与基础设施。优先复用现有框架、测试入口和必要的自动化机制。
+1. **Meaningful names.** Configuration fields, code identifiers, and production modules must express their actual responsibilities. Do not use internal development-stage labels such as D4, R2, or A1 as production names.
+2. **Test isolation.** Keep development-only and verification-only controls, configuration, fixtures, ledgers, and test data outside production schemas and normal runtime flows. Tests must not accidentally access real production resources.
+3. **Separated responsibilities.** Runtime, migration, initialization, and administration tools use only the configuration and privileges they need. Routine services must not retain maintenance-only credentials.
+4. **Configuration hygiene.** Expose settings only for actual needs. Remove obsolete fields and unnecessary switches; reject unknown fields explicitly rather than silently ignoring them.
+5. **Existing local configuration.** Inspect and reuse existing local configuration and credentials before creating new ones. Do not arbitrarily recreate or overwrite them.
+
+## Development and Verification
+
+1. **Targeted checks.** Run the smallest relevant tests and builds for the change. Do not repeat successful checks that remain unaffected, run full test matrices for minor changes, or trigger unrelated builds for documentation and copy edits.
+2. **Meaningful assurance.** Perform necessary targeted verification for high-risk changes, including authentication, authorization, secrets, data migration, concurrency, and core business correctness. Complete the relevant integration and release checks before production release.
+3. **Proportional cost.** Reuse existing test tools and automation. Do not build elaborate fixtures, dedicated acceptance systems, isolated environments, or repeated proof processes for low-risk changes without a concrete need. Follow [Proportional Verification](README.md#10-proportional-verification): meaningful results matter more than test counts, coverage, or procedural completeness.
