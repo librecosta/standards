@@ -8,6 +8,8 @@ These standards describe how we design, build, and maintain software at LibreCos
 
 They guide engineering judgment rather than prescribe a universal architecture or a mandatory checklist. Individual projects define their own technical conventions and delivery workflows.
 
+For concrete technology, development, and deployment conventions, see [Engineering Rules](rules.md).
+
 ## Engineering Principles
 
 ### 1. Avoid Defensive Overengineering
